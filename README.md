@@ -10,6 +10,19 @@ Na [amostra fictícia](testes/amostra.sql), a faixa de 0 a 9 anos tem três regi
 
 A consulta mostra o total, as respostas válidas, as indefinidas e as positivas. Se nenhuma resposta for válida, o percentual fica nulo. A proporção descreve as notificações com informação disponível e pode sofrer viés se os dados ausentes se concentrarem em certos grupos.
 
+### Resultado da consulta por idade
+
+Com os sete registros da [amostra de teste](testes/amostra.sql), a [consulta por faixa etária](SQL-Analises/Violencia%20sexual.sql) retorna os seguintes valores.
+
+| Idade | Total | Válidas | Indefinidas | Positivas | % entre válidas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 a 9 | 3 | 2 | 1 | 1 | 50% |
+| 10 a 19 | 1 | 1 | 0 | 1 | 100% |
+| 60 ou mais | 1 | 0 | 1 | 0 | NULL |
+| Ignorada | 2 | 2 | 0 | 1 | 50% |
+
+Na faixa de 60 anos ou mais, a única ficha tem resposta ignorada. A consulta devolve `NULL` porque não há resposta válida para calcular a porcentagem.
+
 ## Fluxo no BigQuery
 
 Use um projeto com permissão para consultar a fonte e um dataset privado chamado `sinan_portfolio` na mesma região da tabela pública. Confira os bytes estimados antes de executar. Os scripts 01 a 03 substituem os objetos de destino.
