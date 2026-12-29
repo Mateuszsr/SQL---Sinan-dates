@@ -1,10 +1,10 @@
 # Qualidade das notificações de violência no SINAN
 
-**Como evitar que dados incompletos distorçam indicadores por idade, município e período?**
+Usei SQL para conferir datas, idades e respostas ausentes nos registros de violência do SINAN. Cada linha conta como uma notificação. A mesma pessoa pode aparecer mais de uma vez.
 
-Este projeto usa GoogleSQL para preparar registros do SINAN no BigQuery e analisar a qualidade das notificações. A unidade de contagem é a linha registrada. Uma pessoa pode aparecer em mais de uma notificação.
+Dois registros com o mesmo município, data, idade e sexo podem corresponder a pessoas diferentes. Por isso, mantive todas as linhas e criei uma visão separada para conferir essas coincidências.
 
-## Por que o denominador importa?
+## Cálculo dos percentuais
 
 Na [amostra fictícia](testes/amostra.sql), a faixa de 0 a 9 anos tem três registros sobre violência sexual. Um indica sim, um indica não e um tem resposta ignorada. Entre as duas respostas válidas, a proporção positiva é **50%**. Dividir pelo total produziria 33,3% e trataria a resposta ignorada como negativa.
 
@@ -30,7 +30,7 @@ A etapa 02 pressupõe que o campo de violência sexual usa 1 para sim e 2 para n
 - [Faixas etárias](SQL-Analises/Violencia%20sexual.sql) separa idades desconhecidas e calcula o percentual entre respostas válidas.
 - [Série semanal](SQL-Analises/Sazonalidade.sql) usa semanas iniciadas na segunda-feira. A janela de 21 dias entre a primeira e a última segunda-feira exige quatro semanas consecutivas. Uma lacuna pode indicar falha de cobertura, por isso a média fica nula.
 
-## Como conferir sem consultar microdados
+## Teste com dados fictícios
 
 Crie o dataset separado `sinan_teste`, execute [amostra.sql](testes/amostra.sql) no lugar da etapa 01 e substitua `sinan_portfolio` por `sinan_teste` nas etapas 02 a 04 e nas consultas analíticas.
 
