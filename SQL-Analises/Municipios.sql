@@ -1,7 +1,11 @@
--- Top 10 municípios com mais notificações (últimos 5 anos)
-SELECT id_municipio_residencia, COUNT(*) AS total
-FROM `project.violencias_dedup`
-WHERE data_ocorrencia BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 5 YEAR) AND CURRENT_DATE()
-GROUP BY id_municipio_residencia
-ORDER BY total DESC
+-- Últimos cinco anos-calendário até o ano máximo observado, inclusive.
+WITH base AS (
+  SELECT municipio, EXTRACT(YEAR FROM data_notificacao) AS ano
+  FROM sinan_portfolio.limpa
+), limite AS (SELECT MAX(ano) AS fim FROM base)
+SELECT municipio, fim - 4 AS ano_inicial, fim AS ano_final, COUNT(*) AS notificacoes
+FROM base CROSS JOIN limite
+WHERE ano BETWEEN fim - 4 AND fim AND municipio IS NOT NULL
+GROUP BY municipio, fim
+ORDER BY notificacoes DESC, municipio
 LIMIT 10;

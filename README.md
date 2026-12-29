@@ -1,132 +1,47 @@
-# 🗂️ Projeto: Análise e Tratamento dos Microdados de Violências (SINAN) — BigQuery + SQL
+# Qualidade das notificações de violência no SINAN
 
-Este repositório apresenta um **projeto completo de tratamento, padronização e análise dos microdados de violências do SINAN**, utilizando **BigQuery (GCP)** e **SQL estruturado**.
+**Como evitar que dados incompletos distorçam indicadores por idade, município e período?**
 
-O objetivo é demonstrar habilidades em:
+Este projeto usa GoogleSQL para preparar registros do SINAN no BigQuery e analisar a qualidade das notificações. A unidade de contagem é a linha registrada. Uma pessoa pode aparecer em mais de uma notificação.
 
-- Limpeza e organização de dados complexos  
-- Criação de pipelines SQL (ETL)  
-- Deduplicação e normalização  
-- Consultas analíticas eficientes  
-- Estruturação de projeto para portfólio  
-- Documentação clara e profissional  
+## Por que o denominador importa?
 
----
+Na [amostra fictícia](testes/amostra.sql), a faixa de 0 a 9 anos tem três registros sobre violência sexual. Um indica sim, um indica não e um tem resposta ignorada. Entre as duas respostas válidas, a proporção positiva é **50%**. Dividir pelo total produziria 33,3% e trataria a resposta ignorada como negativa.
 
-## 📁 Estrutura do Repositório
+A consulta mostra o total, as respostas válidas, as indefinidas e as positivas. Se nenhuma resposta for válida, o percentual fica nulo. A proporção descreve as notificações com informação disponível e pode sofrer viés se os dados ausentes se concentrarem em certos grupos.
 
-├── sql/ # Scripts SQL de tratamento, limpeza e transformação (ETL)
-│ ├── 01_raw_copy.sql
-│ ├── 02_clean_table.sql
-│ ├── 03_deduplicate.sql
-│ └── 04_reference_tables.sql
-│
-├── sql_analises/ # Consultas analíticas e relatórios SQL
-│ ├── 01_top_municipios.sql
-│ ├── 02_serie_temporal.sql
-│ ├── 03_faixa_etaria_violencia_sexual.sql
-│ ├── 04_inconsistencias.sql
-│ └── 05_metricas_resumo.sql
-│
-├── outputs/ # (Opcional) Amostras exportadas ou snapshots
-│
-└── README.md
+## Fluxo no BigQuery
 
+Use um projeto com permissão para consultar a fonte e um dataset privado chamado `sinan_portfolio` na mesma região da tabela pública. Confira os bytes estimados antes de executar. Os scripts 01 a 03 substituem os objetos de destino.
 
----
+| Etapa | Decisão |
+| --- | --- |
+| [01 · Seleção](sql/01_create_raw.sql) | Copiar sete campos e conferir as categorias de resposta. |
+| [02 · Limpeza](sql/02_clean_table.sql) | Padronizar sexo, preservar idades fracionárias em anos e separar idades ausentes ou fora de 0 a 120. |
+| [03 · Coincidências](sql/03_deduplicate.sql) | Sinalizar perfis com mesmo município de residência, data de ocorrência, idade e sexo. Esses campos não identificam uma pessoa. Todas as linhas permanecem na análise. |
+| [04 · Auditoria](sql/04_inconsistências.sql) | Contar campos ausentes, datas fora de ordem e grupos coincidentes. Uma linha pode apresentar vários problemas. |
 
-## 🧩 Dados Utilizados
+A etapa 02 pressupõe que o campo de violência sexual usa 1 para sim e 2 para não. Confira a codificação da versão consultada antes de interpretar o resultado. Outros valores ficam nulos. Mantenha as tabelas e a visão de coincidências restritas. Evite divulgar células pequenas que possam identificar pessoas.
 
-A base utilizada neste projeto é:
+## Consultas analíticas
 
-**Tabela:** `basedosdados.br_ms_sinan.microdados_violencia`  
-**Fonte:** Base dos Dados + Ministério da Saúde (SINAN)
+- [Ano e sexo](SQL-Analises/Ano%20e%20Sexo.sql) usa a data da notificação. O evento pode ter ocorrido antes.
+- [Municípios](SQL-Analises/Municipios.sql) ordena os dez maiores volumes por residência nos cinco anos-calendário até o último ano observado. O último ano pode estar incompleto. Comparar risco entre municípios exigiria denominadores populacionais.
+- [Faixas etárias](SQL-Analises/Violencia%20sexual.sql) separa idades desconhecidas e calcula o percentual entre respostas válidas.
+- [Série semanal](SQL-Analises/Sazonalidade.sql) usa semanas iniciadas na segunda-feira. A janela de 21 dias entre a primeira e a última segunda-feira exige quatro semanas consecutivas. Uma lacuna pode indicar falha de cobertura, por isso a média fica nula.
 
-Para garantir reprodutibilidade e independência da tabela pública, o projeto inicia com uma **cópia local** da tabela no BigQuery.
+## Como conferir sem consultar microdados
 
----
+Crie o dataset separado `sinan_teste`, execute [amostra.sql](testes/amostra.sql) no lugar da etapa 01 e substitua `sinan_portfolio` por `sinan_teste` nas etapas 02 a 04 e nas consultas analíticas.
 
-# 🛠️ 1. Pipeline de Tratamento (pasta `/sql`)
+| Verificação | Resultado nos sete registros fictícios |
+| --- | --- |
+| Preservação | 7 linhas após a limpeza e 1 grupo coincidente |
+| Qualidade | 2 idades ausentes ou inválidas, 1 data de notificação ausente e 1 encerramento anterior à ocorrência |
+| Ano e município | 6 notificações com data |
+| Faixa de 60 anos ou mais | 1 registro, nenhuma resposta válida e percentual nulo |
+| Média semanal | 1,25 em 22/01/2024 e valor nulo em 05/02/2024 após a lacuna |
 
-A pasta `sql/` contém todo o fluxo de limpeza e transformação dos dados — um pequeno ETL estruturado.
+Validação local com SQLGlot e DuckDB sobre a amostra sintética. A consulta à fonte pública e a execução nativa no BigQuery ainda precisam ser verificadas. Os números acima servem apenas para testar a lógica.
 
-### **📌 01_raw_copy.sql**
-Cria uma cópia da tabela original, garantindo imutabilidade da fonte e permitindo manipulação segura.
-
-### **📌 02_clean_table.sql**
-Etapa principal de limpeza:
-
-- Padronização de datas e horas (`SAFE_CAST`)
-- Normalização de strings (UPPER, TRIM)
-- Conversão de valores não informados para `NULL`
-- Criação de variáveis derivadas (ex.: `ano_ocorrencia`)
-- Padronização de categorias (ex.: sexo)
-- Identificação e filtragem de inconsistências básicas
-- Criação da tabela final organizada (`violencias_clean`)
-
-### **📌 03_deduplicate.sql**
-Remove duplicatas utilizando window functions:
-
-- Seleciona o registro mais completo por indivíduo/ocorrência
-- Mantém apenas uma linha por chave relevante (município × data × idade × sexo)
-
-### **📌 04_reference_tables.sql**
-Criação de tabelas auxiliares de referência:
-
-- UF  
-- Municípios  
-- Tipos de violência  
-- Tipos de autor  
-
-Facilitam joins e análises posteriores.
-
----
-
-# 📊 2. Consultas Analíticas (pasta `/sql_analises`)
-
-A pasta `sql_analises/` reúne consultas bem organizadas e comentadas para demonstrar domínio analítico.
-
-### **📌 01_top_municipios.sql**
-Identifica os municípios com maior número de notificações.
-
-### **📌 02_serie_temporal.sql**
-Constrói séries temporais com agregação anual e semanal, incluindo média móvel.
-
-### **📌 03_faixa_etaria_violencia_sexual.sql**
-Cálculo do percentual de violência sexual por faixa etária.
-
-### **📌 04_inconsistencias.sql**
-Analisa problemas na base, como:
-
-- Datas da ocorrência fora do esperado  
-- Idades inválidas  
-- Campos essenciais ausentes  
-
-### **📌 05_metricas_resumo.sql**
-Tabela geral com:
-
-- Distribuição por ano  
-- Por UF  
-- Por sexo  
-- Por faixa etária  
-- Por tipo de violência  
-
----
-
-# 🚀 3. Objetivos do Projeto
-
-✔ Demonstrar domínio de SQL em ambiente de BigQuery  
-✔ Trabalhar com dataset real, grande e complexo  
-✔ Criar um pipeline ETL limpo, claro e reprodutível  
-✔ Produzir análises exploratórias úteis  
-✔ Mostrar organização profissional de repositório  
-
----
-
-# 🧪 4. Como Reproduzir o Projeto
-
-1. Clone este repositório  
-2. Acesse o BigQuery no Google Cloud  
-3. Ajuste o `project_id` e `dataset` nos arquivos SQL  
-4. Execute os scripts da pasta `/sql` **na ordem**:
-
+**Fonte** · Ministério da Saúde, SINAN, via Base dos Dados. [Modelo da tabela pública](https://github.com/basedosdados/pipelines/blob/main/models/br_ms_sinan/br_ms_sinan__microdados_violencia.sql) · [Descrição das colunas](https://github.com/basedosdados/pipelines/blob/main/models/br_ms_sinan/schema.yml)

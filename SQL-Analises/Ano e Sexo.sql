@@ -1,5 +1,5 @@
--- Casos por ano e sexo
-SELECT EXTRACT(YEAR FROM data_ocorrencia) AS ano, sexo_paciente, COUNT(*) AS casos
-FROM `project.violencias_dedup`
-GROUP BY ano, sexo_paciente
-ORDER BY ano, casos DESC;
+SELECT EXTRACT(YEAR FROM data_notificacao) AS ano, sexo, COUNT(*) AS notificacoes
+FROM sinan_portfolio.limpa
+WHERE data_notificacao IS NOT NULL
+GROUP BY ano, sexo
+ORDER BY ano, sexo;
